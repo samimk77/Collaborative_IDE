@@ -1,0 +1,3 @@
+#jobhi content image ka part nahi hona chaiye ye usko exclude krdeti hai
+.env
+node_modules
