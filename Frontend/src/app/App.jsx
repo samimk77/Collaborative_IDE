@@ -1,137 +1,124 @@
-import "./App.css"
-import { Editor } from "@monaco-editor/react"
-import { MonacoBinding } from "y-monaco"
-import { useRef ,useMemo ,useState, useEffect} from "react"
-import * as Y from 'yjs'
-import {SocketIOProvider} from 'y-socket.io'
+import "./App.css";
+import { useState, useEffect } from "react";
+import { io } from "socket.io-client";
+
+import RoomForm from "./components/RoomForm";
+import LandingPage from "./components/LandingPage";
+import WorkspaceHeader from "./components/WorkspaceHeader";
+import UsersSidebar from "./components/UsersSidebar";
+import CodePanel from "./components/CodePanel";
+
+import { useSession } from "./hooks/useSession";
+import { useWorkspaceSync } from "./hooks/useWorkspaceSync";
+
+const getRoomUrl = (roomId) => `${window.location.origin}/room/${encodeURIComponent(roomId)}`;
 
 function App() {
+  const [globalSocket, setGlobalSocket] = useState(null);
+  const [editor, setEditor] = useState(null);
 
-  const [editor, setEditor] = useState(null)
-
-  const [username,setUsername]=useState(()=>{
-    return new URLSearchParams(window.location.search).get("username") || ""
-  });
-  const [isJoined, setIsJoined] = useState(()=>{
-    return !!new URLSearchParams(window.location.search).get("username")
-  })
-
-  const [users,setUsers]=useState([]);
-
-
-
-  const ydoc=useMemo(()=>new Y.Doc(),[]) //ydoc-> jitne bhi code hoga wo iss single doc object ke form me store hoga,  its a datastructure used by yjs , jobhi code wohoga frontend me wo ydoc me store hoga aur jobhi code me change hoga wo baaki users ko shoe hoga (YDOC IS LIKE A NODEBOOK)
-  const yText=useMemo(()=>ydoc.getText("monaco"),[ydoc])  //YTEXT IS LIKE A PAGE IN THAT NOTEBOOK YHA OE ACTUAL CODE LIKHA JAEGA
-
-
-  const handleMount = (editorInstance) => {
-    setEditor(editorInstance)
-  }
-
-
-  const handleJoin=(e)=>{
-    e.preventDefault()
-     if (username.trim() !== "") {
-    setIsJoined(true)
-  }
-  window.history.pushState({},"","?username="+e.target.username.value) //params me username push krdiye
-  
-  }
-
-
+  // Initialize global socket
   useEffect(() => {
-    if (username && editor) {
-      const provider = new SocketIOProvider("/", "monaco", ydoc, {
-        autoConnect: true
-      })
+    const socket = io("/");
+    setGlobalSocket(socket);
+    return () => { socket.disconnect(); };
+  }, []);
 
-      // Correctly set the local state for awareness
-      provider.awareness.setLocalState({ user: { username } })
+  // Use custom hooks for business logic
+  const {
+    step,
+    setStep,
+    fullName,
+    email,
+    roomId,
+    inviteRoomId,
+    setInviteRoomId,
+    setRoomId,
+    users,
+    setUsers,
+    selectedLanguage,
+    setSelectedLanguage,
+    ydoc,
+    handleJoinSubmit,
+    handleLeaveRoom,
+  } = useSession(globalSocket);
 
-      const handleAwarenessChange = () => {
-        const states = Array.from(provider.awareness.getStates().values())  //JITNE BHI USER HAI UNKO HUM STATE MANKE CHAL RHE HAI EK USER MTLB EK STATE
-        const connectedUsers = states
-          .filter(state => state.user && state.user.username)
-          .map(state => state.user)
-        setUsers(connectedUsers)
-      }
 
-      provider.awareness.on("change", handleAwarenessChange)
 
-      const monacoBinding = new MonacoBinding(
-        yText,
-        editor.getModel(),
-        new Set([editor]),
-        provider.awareness
-      )
+  const { providerRef, settingsMap } = useWorkspaceSync({
+    step,
+    roomId,
+    editor,
+    ydoc,
+    selectedLanguage,
+    setSelectedLanguage,
+    fullName,
+    email,
+    setUsers,
+  });
 
-      return () => {
-        monacoBinding.destroy()
-        provider.disconnect()
-      }
-    }
-  }, [editor, username, ydoc, yText])
-  
+  // Simple view handlers
+  const handleMount = (editorInstance, monaco) => {
+    setEditor(editorInstance);
+    const model = editorInstance.getModel();
+    if (model) model.setEOL(monaco ? monaco.editor.EndOfLineSequence.LF : 0);
+    editorInstance.layout();
+    document.fonts?.ready.then(() => {
+      monaco?.editor?.remeasureFonts();
+      editorInstance.layout();
+    });
+  };
 
-  if(!isJoined){
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(getRoomUrl(roomId));
+    alert("Invite link copied to clipboard! Share it with your peers to collaborate.");
+  };
+
+  const handleLanguageChange = (newLang) => {
+    setSelectedLanguage(newLang);
+    settingsMap.set("language", newLang);
+  };
+
+  // View Assembly
+  if (step === "landing") {
+    return <LandingPage onStart={() => setStep("join-form")} />;
+  }
+
+  if (step === "join-form") {
     return (
-      <main className="h-screen w-full bg-gray-950 flex gap-4 p-4 items-center justify-center">
-
-        <form
-        onSubmit={handleJoin}
-         className="flex flex-col gap-4">
-          <input
-            type="text"
-            placeholder="Enter your username"
-            className="p-2 rounded-md bg-gray-800 text-white "
-            value={username}
-            name="username"
-              onChange={(e) => setUsername(e.target.value)}
-          />
-
-          <button
-          className="p-2 rounded-xl bg-gray-50 text-gray-950 font-bold cursor-pointer"
-
-          >
-            Join
-          </button>
-        </form>
-
-      </main>
-    )
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <RoomForm
+          inviteRoomId={inviteRoomId}
+          onSubmit={handleJoinSubmit}
+          onBack={() => {
+            setInviteRoomId("");
+            setRoomId("");
+            window.history.pushState({}, "", "/");
+            setStep("landing");
+          }}
+        />
+      </div>
+    );
   }
 
   return (
-   <main className="h-screen w-full bg-gray-950 flex gap-4 p-4 ">
-
-   <aside className="h-full w-[20%] bg-gray-300 rounded-md">
-
-   <h2 className="text-2xl font-bold p-4 border-b border-gray-500">Users</h2>
-    <ul className="p-4">
-    {
-      users.map((user,index)=>(
-        <li key={index} className="p-2 bg-gray-400 text-black rounded-2xl mb-2">{user.username}</li>
-      ))
-    }
-
-    </ul>
-   </aside>
-
-   <section className="w-[80%] bg-gray-700 rounded-md ">
-
-   <Editor
-   height="100%"
-   defaultLanguage="javascript"
-   defaultValue="//some comment"
-   theme="vs-dark"
-   onMount={handleMount}
-
-   />
-
-   </section>
-
-   </main>
-  )
+    <div className="h-screen w-full bg-[#070b13] text-slate-100 flex flex-col font-sans overflow-hidden">
+      <WorkspaceHeader
+        selectedLanguage={selectedLanguage}
+        onLanguageChange={handleLanguageChange}
+        onCopyLink={handleCopyLink}
+        fullName={fullName}
+        onLeaveRoom={() => handleLeaveRoom(providerRef)}
+      />
+      <div className="flex-1 flex overflow-hidden">
+        <UsersSidebar users={users} />
+        <CodePanel
+          selectedLanguage={selectedLanguage}
+          onMount={handleMount}
+        />
+      </div>
+    </div>
+  );
 }
 
-export default App
+export default App;

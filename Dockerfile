@@ -1,33 +1,35 @@
-# BUILD THE FRONTEND [dist folder]
-# COPY THE DIST FOLDER content in Backend/public folder
-
+# --- Stage 1: Build the Frontend ---
 FROM node:20-alpine as frontend-builder
 
-#Frontend folder ka sara content /app ke andar chala jaega
-COPY ./Frontend /app 
-
-#ISKE BAAD KA JITNA BHI KAAM KREGE WO /app folder me horhi hogi
 WORKDIR /app
 
-#node modules kyonki nahi jaarha coz humne usko dockerignore me daala hai toh ye command se node module sphirse ban jaega
+# Copy package config files first for caching optimization
+COPY ./Frontend/package*.json ./
+
 RUN npm install
 
+# Copy the rest of the frontend source code and compile
+COPY ./Frontend ./
 RUN npm run build
 
-#build krne ke baad dist folder create hojaega
 
-#NOW BUILD THE BACKEND
-
-From node:20-alpine
-
-#Backend ka sara code /app ke andar lejao
-COPY ./Backend /app
+# --- Stage 2: Prepare Backend & Assemble ---
+FROM node:20-alpine
 
 WORKDIR /app
-RUN npm install
 
-#frontend ke dist folder se sbchiz backend ke public folder ke andar daaldo
+# Copy backend package config files first for caching optimization
+COPY ./Backend/package*.json ./
+
+RUN npm install --omit=dev
+
+# Copy the rest of the backend source code
+COPY ./Backend ./
+
+# Copy compiled static frontend assets into Backend/public folder
 COPY --from=frontend-builder /app/dist /app/public
 
-#jab bhi image ko run krrhe honge to server run hojaega
-CMD ["node","server.js"]
+EXPOSE 3000
+
+# Start the application server
+CMD ["node", "server.js"]

@@ -1,3 +1,11 @@
-#jobhi content image ka part nahi hona chaiye ye usko exclude krdeti hai
-.env
+.git
+.github
 node_modules
+**/node_modules
+dist
+**/dist
+Backend/local_storage
+.env
+**/.env
+.DS_Store
+*.log
