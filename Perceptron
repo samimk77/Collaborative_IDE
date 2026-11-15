@@ -1,0 +1,246 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyOUzlarPLqqVACR3D2TVsd2",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/samimk77/Collaborative_IDE/blob/main/Perceptron\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import numpy as np\n",
+        "import tensorflow as tf\n",
+        "from tensorflow import keras\n",
+        "from sklearn.model_selection import train_test_split\n",
+        "from tensorflow.keras import layers\n",
+        "import pandas as pd\n"
+      ],
+      "metadata": {
+        "id": "Zk2mujeUYiaH"
+      },
+      "execution_count": 11,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import pandas as pd\n",
+        "\n",
+        "df = pd.DataFrame({\n",
+        "    \"soil_moisture\": [\n",
+        "        0.10, 0.15, 0.20, 0.25, 0.40, 0.60, 0.35, 0.18,\n",
+        "        0.45, 0.05, 0.80, 0.27, 0.55, 0.70, 0.12, 0.30\n",
+        "    ],\n",
+        "    \"temperature_c\": [\n",
+        "        34, 30, 26, 22, 28, 30, 19, 22,\n",
+        "        35, 24, 33, 33, 21, 25, 20, 29\n",
+        "    ],\n",
+        "    \"sunlight_hours\": [\n",
+        "        9, 8, 7, 4, 8, 10, 3, 10,\n",
+        "        12, 5, 9, 11, 2, 6, 1, 9\n",
+        "    ],\n",
+        "    \"needs_water\": [\n",
+        "        1, 1, 1, 0, 0, 0, 0, 1,\n",
+        "        0, 1, 0, 1, 0, 0, 1, 1\n",
+        "    ]\n",
+        "})\n",
+        "\n",
+        "print(df)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "Z2FjhfzCZse4",
+        "outputId": "f6eba7af-325e-4622-d04c-4c2fe8d4acb9"
+      },
+      "execution_count": 12,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "    soil_moisture  temperature_c  sunlight_hours  needs_water\n",
+            "0            0.10             34               9            1\n",
+            "1            0.15             30               8            1\n",
+            "2            0.20             26               7            1\n",
+            "3            0.25             22               4            0\n",
+            "4            0.40             28               8            0\n",
+            "5            0.60             30              10            0\n",
+            "6            0.35             19               3            0\n",
+            "7            0.18             22              10            1\n",
+            "8            0.45             35              12            0\n",
+            "9            0.05             24               5            1\n",
+            "10           0.80             33               9            0\n",
+            "11           0.27             33              11            1\n",
+            "12           0.55             21               2            0\n",
+            "13           0.70             25               6            0\n",
+            "14           0.12             20               1            1\n",
+            "15           0.30             29               9            1\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "df.columns"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "gRG-dUW5aVi-",
+        "outputId": "15ba8a78-6d33-4e2d-cb0b-88e4da2c6afa"
+      },
+      "execution_count": 13,
+      "outputs": [
+        {
+          "output_type": "execute_result",
+          "data": {
+            "text/plain": [
+              "Index(['soil_moisture', 'temperature_c', 'sunlight_hours', 'needs_water'], dtype='object')"
+            ]
+          },
+          "metadata": {},
+          "execution_count": 13
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "from sklearn.preprocessing import MinMaxScaler\n",
+        "\n",
+        "scaler=MinMaxScaler()\n",
+        "\n",
+        "X=df[['soil_moisture', 'temperature_c', 'sunlight_hours']]\n",
+        "y=df[['needs_water']]\n",
+        "\n",
+        "X_scaled=scaler.fit_transform(X)\n",
+        "\n"
+      ],
+      "metadata": {
+        "id": "2hYS8jATa0v0"
+      },
+      "execution_count": 14,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "X_train,X_test,y_train,y_test=train_test_split(X_scaled,y,test_size=0.25,random_state=42,stratify=y)"
+      ],
+      "metadata": {
+        "id": "oz1I3MDrbIla"
+      },
+      "execution_count": 15,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "model=keras.Sequential([\n",
+        "    layers.Input(shape=(X_train.shape[1],)),\n",
+        "    layers.Dense(8,activation='relu'),\n",
+        "    layers.Dense(1,activation='sigmoid')\n",
+        "\n",
+        "])"
+      ],
+      "metadata": {
+        "id": "UZVUKw-acF8k"
+      },
+      "execution_count": 16,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "model.compile(optimizer='sgd',loss='binary_crossentropy',metrics=['accuracy'])"
+      ],
+      "metadata": {
+        "id": "I1jdnooBGhh3"
+      },
+      "execution_count": 17,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [],
+      "metadata": {
+        "id": "S2ddtb2EXXYy"
+      },
+      "execution_count": 17,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "history=model.fit(\n",
+        "    X_train,y_train,\n",
+        "    validation_data=(X_test,y_test),\n",
+        "    epochs=100 ,\n",
+        "    batch_size=4 ,\n",
+        "    verbose=0\n",
+        ")"
+      ],
+      "metadata": {
+        "id": "7RUOmXB7H2YX"
+      },
+      "execution_count": 18,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "from tensorflow.keras import optimizers\n"
+      ],
+      "metadata": {
+        "id": "6chg7ujrX2TJ"
+      },
+      "execution_count": 19,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "opt=optimizers.SGD(learning_rate=0.01,momentum=0.9)"
+      ],
+      "metadata": {
+        "id": "6ZRkljeUF8Wd"
+      },
+      "execution_count": 20,
+      "outputs": []
+    },
+    {
+      "cell_type": "code",
+      "source": [],
+      "metadata": {
+        "id": "PXTJZKNSGI1p"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
